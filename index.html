@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conversor CTe XML → Excel</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #4f8ef7;
+      --accent-hover: #6ba3ff;
+      --success: #3ecf8e;
+      --danger: #f76f6f;
+      --text: #e4e6f0;
+      --muted: #7a7f9a;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+    header p  { color: var(--muted); margin-top: 6px; font-size: 0.9rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+    .drop-card {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      transition: border-color .2s, background .2s;
+      cursor: pointer;
+      position: relative;
+    }
+    .drop-card.over {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    }
+    .drop-card input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+
+    .drop-icon { font-size: 2.4rem; margin-bottom: 10px; }
+    .drop-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
+    .drop-card p  { font-size: 0.82rem; color: var(--muted); }
+
+    .file-list {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .file-tag {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      gap: 8px;
+    }
+    .file-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-tag button {
+      background: none; border: none; cursor: pointer; color: var(--danger);
+      font-size: 1rem; line-height: 1; flex-shrink: 0; padding: 0 2px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .actions {
+      margin-top: 28px;
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #btnProcess {
+      width: 100%;
+      max-width: 360px;
+      padding: 14px 24px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s, opacity .2s;
+    }
+    #btnProcess:hover:not(:disabled) { background: var(--accent-hover); }
+    #btnProcess:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    #status {
+      width: 100%;
+      max-width: 860px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      display: none;
+      white-space: pre-wrap;
+    }
+    #status.show { display: block; }
+    #status .ok   { color: var(--success); }
+    #status .err  { color: var(--danger); }
+    #status .info { color: var(--muted); }
+
+    .progress-wrap {
+      width: 100%;
+      max-width: 860px;
+      background: var(--surface2);
+      border-radius: 999px;
+      height: 6px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    #progressBar {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width .1s;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Conversor CTe XML → Excel</h1>
+    <p>Processamento 100% local · nenhum dado é enviado para servidores</p>
+  </header>
+
+  <div class="grid">
+    <!-- Área A: XMLs -->
+    <div class="drop-card" id="dropXml">
+      <input type="file" id="inputXml" multiple accept=".xml" />
+      <div class="drop-icon">📂</div>
+      <h2>Arquivos XML (CTe) <span class="badge" id="badgeXml">0</span></h2>
+      <p>Arraste aqui seus arquivos XML — até 100</p>
+      <div class="file-list" id="listXml"></div>
+    </div>
+
+    <!-- Área B: XLSXs -->
+    <div class="drop-card" id="dropXlsx">
+      <input type="file" id="inputXlsx" multiple accept=".xlsx,.xls" />
+      <div class="drop-icon">📊</div>
+      <h2>Planilhas Auxiliares (.xlsx) <span class="badge" id="badgeXlsx">0</span></h2>
+      <p>Arraste aqui suas planilhas — até 5</p>
+      <div class="file-list" id="listXlsx"></div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btnProcess" disabled>⚡ Processar e Baixar .xlsx</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div id="progressBar"></div>
+  </div>
+
+  <pre id="status"></pre>
+
+  <!-- SheetJS via CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
