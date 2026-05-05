@@ -192,16 +192,16 @@ function readXmlFile(file) {
         const sigla     = cnpjRaw  ? siglaFromCNPJ(cnpjRaw) : '';
 
         resolve({
-          instrucao:   '',                             // Col A – filled by VLOOKUP
-          dataEmissao: dhEmi  ? formatDate(dhEmi) : '',// Col B
-          chaveCTe:    chCTe,                          // Col C – text
-          vTPrest:     vTPrest ? formatCurrency(vTPrest) : '', // Col D
-          vRec:        vRec    ? formatCurrency(vRec)    : '', // Col E
-          chaveNFe:    chNFe,                          // Col F – text
-          chaveJBS:    chCTeJBS,                       // Col G – text
-          numJBS:      numCTeJBS,                      // Col H – number
-          cnpjJBS:     cnpjFmt,                        // Col I
-          siglaJBS:    sigla,                          // Col J
+          siglaJBS:    sigla,                          // Col A
+          instrucao:   '',                             // Col B – filled by VLOOKUP
+          dataEmissao: dhEmi  ? formatDate(dhEmi) : '',// Col C
+          chaveCTe:    chCTe,                          // Col D – text
+          vTPrest:     vTPrest ? formatCurrency(vTPrest) : '', // Col E
+          vRec:        vRec    ? formatCurrency(vRec)    : '', // Col F
+          chaveNFe:    chNFe,                          // Col G – text
+          chaveJBS:    chCTeJBS,                       // Col H – text
+          numJBS:      numCTeJBS,                      // Col I – number
+          cnpjJBS:     cnpjFmt,                        // Col J
         });
       } catch (err) {
         reject(new Error(`${file.name}: ${err.message}`));
@@ -257,14 +257,15 @@ function normaliseKey(v) {
    ========================================================= */
 function buildXlsx(rows) {
   const headers = [
-    'Instrução', 'Data Emissão', 'Chave CTe', 'Valor Total CTe',
-    'Valor a Receber', 'Chave NFe', 'Chave CTe JBS',
-    'Numero CTe JBS', 'CNPJ Emitente JBS', 'Sigla JBS',
+    'Sigla JBS', 'Instrução', 'Data Emissão', 'Chave CTe',
+    'Valor Total CTe', 'Valor a Receber', 'Chave NFe',
+    'Chave CTe JBS', 'Numero CTe JBS', 'CNPJ Emitente JBS',
   ];
 
   const aoaData = [headers];
   for (const r of rows) {
     aoaData.push([
+      r.siglaJBS,
       r.instrucao,
       r.dataEmissao,
       r.chaveCTe,
@@ -274,14 +275,13 @@ function buildXlsx(rows) {
       r.chaveJBS,
       r.numJBS,
       r.cnpjJBS,
-      r.siglaJBS,
     ]);
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoaData);
 
-  /* Force text format on columns C (2), F (5), G (6) to prevent scientific notation */
-  const textCols = [2, 5, 6]; // 0-indexed
+  /* Force text format on columns D (3), G (6), H (7) to prevent scientific notation */
+  const textCols = [3, 6, 7]; // 0-indexed: D=Chave CTe, G=Chave NFe, H=Chave CTe JBS
   for (let ri = 1; ri < aoaData.length; ri++) {
     for (const ci of textCols) {
       const addr = XLSX.utils.encode_cell({ r: ri, c: ci });
@@ -289,26 +289,26 @@ function buildXlsx(rows) {
       ws[addr].t = 's'; // force string type
       ws[addr].z = '@'; // text format
     }
-    // Col H (index 7) – number format
-    const hAddr = XLSX.utils.encode_cell({ r: ri, c: 7 });
-    if (ws[hAddr]) {
-      ws[hAddr].t = 'n';
-      ws[hAddr].z = '0';
+    // Col I (index 8) – number format (Numero CTe JBS)
+    const iAddr = XLSX.utils.encode_cell({ r: ri, c: 8 });
+    if (ws[iAddr]) {
+      ws[iAddr].t = 'n';
+      ws[iAddr].z = '0';
     }
   }
 
   /* Column widths */
   ws['!cols'] = [
-    { wch: 20 }, // A
-    { wch: 14 }, // B
-    { wch: 46 }, // C
-    { wch: 16 }, // D
-    { wch: 16 }, // E
-    { wch: 46 }, // F
-    { wch: 46 }, // G
-    { wch: 16 }, // H
-    { wch: 22 }, // I
-    { wch: 12 }, // J
+    { wch: 12 }, // A – Sigla JBS
+    { wch: 20 }, // B – Instrução
+    { wch: 14 }, // C – Data Emissão
+    { wch: 46 }, // D – Chave CTe
+    { wch: 16 }, // E – Valor Total CTe
+    { wch: 16 }, // F – Valor a Receber
+    { wch: 46 }, // G – Chave NFe
+    { wch: 46 }, // H – Chave CTe JBS
+    { wch: 16 }, // I – Numero CTe JBS
+    { wch: 22 }, // J – CNPJ Emitente JBS
   ];
 
   const wb = XLSX.utils.book_new();
@@ -388,7 +388,7 @@ btnProcess.addEventListener('click', async () => {
       }
     }
     setProgress(80);
-    log(`  ✓ ${matched} de ${rows.length} linhas preenchidas na Coluna A.`, 'ok');
+    log(`  ✓ ${matched} de ${rows.length} linhas preenchidas na Coluna B (Instrução).`, 'ok');
 
     /* ---- Step 4: generate XLSX ---- */
     log('Gerando arquivo Excel...', 'info');
